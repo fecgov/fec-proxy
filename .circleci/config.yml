@@ -13,15 +13,26 @@ jobs:
 
       - run:
           name: Install CF CLI
+          environment:
+            CF_VERSION: "8.19.0"
+            CF_SHA256: "98268ab3134bb3a1c97ffce797b4e6d35590a82e006cd098ad7a29f0a5cae7d8"
           command: |
+            set -euo pipefail
             mkdir -p $HOME/bin
-            export PATH=$HOME/bin:$PATH
-            curl -L "https://packages.cloudfoundry.org/stable?release=linux64-binary&version=8.9.0" | tar xzv -C $HOME/bin
+            TMP_DIR="$(mktemp -d)"
+            trap 'rm -rf "$TMP_DIR"' EXIT
+            curl -fsSL --proto '=https' --tlsv1.2 \
+              -o "$TMP_DIR/cf-cli.tgz" \
+              "https://packages.cloudfoundry.org/stable?release=linux64-binary&version=${CF_VERSION}"
+            echo "${CF_SHA256}  $TMP_DIR/cf-cli.tgz" | sha256sum --check --strict -
+            tar -xzf "$TMP_DIR/cf-cli.tgz" -C "$HOME/bin"
+            echo 'export PATH="$HOME/bin:$PATH"' >> "$BASH_ENV"
 
       - run:
           name: Deploy Proxy
           command: |
             export PATH=$HOME/bin:$PATH
+            cf --version
             ./bin/cf_deploy.sh proxy fec-beta-fec $CIRCLE_BRANCH
 
 workflows:
